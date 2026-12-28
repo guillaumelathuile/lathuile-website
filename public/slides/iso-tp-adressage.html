@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ISO-TP et adressage sur CAN – Lathuile</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#14213d;--muted:#5b6678;--line:#d9dde5;--accent:#1f6f5c}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1623;--card:#172033;--ink:#e8ecf4;--muted:#93a0b5;--line:#263149;--accent:#5fc4a8}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Instrument Sans Variable",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+.deck{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none}
+.deck::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;scroll-snap-align:start;padding:clamp(1rem,4vw,2.5rem) clamp(1.25rem,6vw,4rem);overflow-y:auto;display:flex;flex-direction:column;justify-content:center;gap:1rem}
+h1{font-size:clamp(1.9rem,6vw,3.4rem);letter-spacing:-.03em;line-height:1.1;margin:0}
+h2{font-size:clamp(1.3rem,3.6vw,2rem);letter-spacing:-.02em;margin:0}
+h2::after{content:"";display:block;width:2.5rem;height:4px;background:var(--accent);margin-top:.6rem}
+p,li{font-size:clamp(.95rem,2vw,1.15rem);line-height:1.5;margin:0}
+ul{margin:0;padding-left:1.2rem;display:grid;gap:.5rem}
+.muted{color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.75rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:.8rem 1rem;font-size:clamp(.9rem,1.9vw,1.05rem);line-height:1.45}
+.card b{display:block;color:var(--accent);margin-bottom:.2rem}
+svg{width:100%;max-width:640px;height:auto;align-self:center}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;font-size:clamp(.72rem,1.7vw,.98rem);margin:0 auto}
+td,th{border:1px solid var(--line);padding:.3rem .55rem;text-align:left}
+th{background:var(--card)}
+code{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:.05rem .35rem;font-size:.92em}
+.prog{height:3px;background:var(--line)}.prog i{display:block;height:100%;width:10%;background:var(--accent);transition:width .25s}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.6rem 1rem}
+button{font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:.4rem .9rem;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible,.deck:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.deck{scroll-behavior:auto}.prog i{transition:none}}
+</style>
+</head>
+<body>
+<main class="deck" id="deck" tabindex="0" aria-label="Diaporama : ISO-TP et adressage sur CAN">
+
+<section class="slide">
+<p class="muted">Architecture et diagnostic · Module 2</p>
+<h1>ISO-TP et adressage sur CAN</h1>
+<p>Comment un message de diagnostic long traverse un bus à trames de 8 octets, et une introduction à l’OBD-II.</p>
+<p class="muted">Exemples fictifs, valeurs normalisées. Faites défiler avec les flèches du clavier, le balayage ou les boutons.</p>
+</section>
+
+<section class="slide">
+<h2>Pourquoi une couche de transport ?</h2>
+<div class="grid">
+<div class="card"><b>Le problème</b>La réponse du module précédent fait 20 octets. Une trame CAN classique en porte 8.</div>
+<div class="card"><b>La solution</b>ISO-TP (ISO 15765-2) découpe le message, le transporte, puis le recompose.</div>
+</div>
+<div class="tw"><table>
+<tr><th>Couche</th><th>Exemple</th></tr>
+<tr><td>Application</td><td>UDS (<code>22 F1 90</code>)</td></tr>
+<tr><td>Transport</td><td>ISO-TP</td></tr>
+<tr><td>Liaison et physique</td><td>CAN</td></tr>
+</table></div>
+</section>
+
+<section class="slide">
+<h2>L’octet de contrôle (PCI)</h2>
+<div class="tw"><table>
+<tr><th>Quartet</th><th>Type</th><th>Rôle</th></tr>
+<tr><td><code>0</code></td><td>Single Frame (SF)</td><td>Message complet en une trame</td></tr>
+<tr><td><code>1</code></td><td>First Frame (FF)</td><td>Première trame d’un message long</td></tr>
+<tr><td><code>2</code></td><td>Consecutive Frame (CF)</td><td>Trames suivantes</td></tr>
+<tr><td><code>3</code></td><td>Flow Control (FC)</td><td>Réglage du débit par le récepteur</td></tr>
+</table></div>
+<p>Les 4 bits de poids fort du premier octet de données donnent le type de trame.</p>
+</section>
+
+<section class="slide">
+<h2>Le message court : Single Frame</h2>
+<p>Jusqu’à 7 octets (CAN classique) : une seule trame. Octet de contrôle = <code>0x0N</code>, N = longueur.</p>
+<div class="card"><code>03 22 F1 90 xx xx xx xx</code><br><span class="muted"><code>03</code> : Single Frame de 3 octets. <code>xx</code> : remplissage (padding) jusqu’à 8 octets.</span></div>
+<p class="muted">La valeur de remplissage n’est pas imposée : souvent <code>0x00</code>, <code>0xAA</code>, <code>0x55</code> ou <code>0xCC</code>.</p>
+</section>
+
+<section class="slide">
+<h2>Le message long : FF, FC, CF</h2>
+<svg viewBox="0 0 640 220" role="img" aria-label="First Frame, Flow Control, Consecutive Frames" fill="none" stroke="currentColor" stroke-width="2" font-size="12">
+<line x1="110" y1="35" x2="110" y2="210"/><line x1="530" y1="35" x2="530" y2="210"/>
+<path d="M114 65 H526 M518 59 L526 65 L518 71"/><path d="M526 100 H114 M122 94 L114 100 L122 106" stroke="var(--accent)" stroke-width="3"/><path d="M114 135 H526 M518 129 L526 135 L518 141"/><path d="M114 170 H526 M518 164 L526 170 L518 176"/>
+<g fill="currentColor" stroke="none" text-anchor="middle"><text x="110" y="25" font-size="13">Émetteur</text><text x="530" y="25" font-size="13">Récepteur</text>
+<text x="320" y="58">First Frame : longueur + premières données</text><text x="320" y="93">Flow Control : continue, bloc, délai</text><text x="320" y="128">Consecutive Frame 1</text><text x="320" y="163">Consecutive Frame 2 …</text></g>
+</svg>
+<ul>
+<li><b>FF :</b> longueur totale sur 12 bits (jusqu’à 4 095 octets) et 6 octets de données.</li>
+<li><b>CF :</b> 7 octets par trame, numéro de séquence <code>1</code> à <code>F</code>, puis retour à <code>0</code>.</li>
+</ul>
+</section>
+
+<section class="slide">
+<h2>Exemple décodé : le numéro de châssis</h2>
+<p>Message à transporter : <code>62 F1 90</code> + 17 octets ASCII (20 octets, <code>0x014</code>).</p>
+<div class="tw"><table>
+<tr><th>#</th><th>De</th><th>Trame CAN</th><th>Lecture</th></tr>
+<tr><td>1</td><td>Émetteur</td><td><code>10 14 62 F1 90 41 42 43</code></td><td>FF, 20 octets, 6 de données</td></tr>
+<tr><td>2</td><td>Récepteur</td><td><code>30 00 00 xx xx xx xx xx</code></td><td>FC : continuer, sans limite</td></tr>
+<tr><td>3</td><td>Émetteur</td><td><code>21 44 45 46 47 48 31 32</code></td><td>CF n° 1, 7 octets</td></tr>
+<tr><td>4</td><td>Émetteur</td><td><code>22 33 34 35 36 37 38 39</code></td><td>CF n° 2, 7 octets</td></tr>
+</table></div>
+<p class="muted">6 + 7 + 7 = 20 octets : le message est recomposé.</p>
+</section>
+
+<section class="slide">
+<h2>Le contrôle de flux</h2>
+<div class="tw"><table>
+<tr><th>Octet</th><th>Champ</th><th>Signification</th></tr>
+<tr><td>0</td><td><code>0x3S</code></td><td><code>S</code> : 0 continuer, 1 attendre, 2 dépassement</td></tr>
+<tr><td>1</td><td>BS</td><td>Nombre de CF avant le prochain FC (<code>0</code> = sans limite)</td></tr>
+<tr><td>2</td><td>STmin</td><td><code>0x00–0x7F</code> : 0 à 127 ms ; <code>0xF1–0xF9</code> : 100 à 900 µs</td></tr>
+</table></div>
+<p><code>30 08 0A</code> : « continuez, par blocs de 8 trames, avec au moins 10 ms entre deux CF ».</p>
+<p class="muted">Des délais d’attente (de l’ordre de la seconde) abandonnent la transmission si une trame manque.</p>
+</section>
+
+<section class="slide">
+<h2>Adressage et OBD-II</h2>
+<div class="grid">
+<div class="card"><b>Physique</b>Un seul calculateur. Tous les types de trames, y compris les messages longs.</div>
+<div class="card"><b>Fonctionnel</b>Plusieurs calculateurs (diffusion). Single Frame seulement : pas de contrôle de flux possible.</div>
+</div>
+<div class="tw"><table>
+<tr><th>Identifiant OBD-II</th><th>Usage</th></tr>
+<tr><td><code>0x7DF</code></td><td>Requête fonctionnelle</td></tr>
+<tr><td><code>0x7E0</code>–<code>0x7E7</code></td><td>Requêtes physiques</td></tr>
+<tr><td><code>0x7E8</code>–<code>0x7EF</code></td><td>Réponses (requête + 8)</td></tr>
+</table></div>
+<p>Exemple : <code>02 01 0D</code> sur <code>0x7DF</code> → <code>03 41 0D 3C</code> sur <code>0x7E8</code> : <b>60 km/h</b>. Régime : <code>(256·A + B) / 4</code>.</p>
+</section>
+
+<section class="slide">
+<h2>À retenir</h2>
+<ul>
+<li><b>ISO-TP</b> découpe les messages de plus de 7 octets et les recompose.</li>
+<li>Types de trames : <b>SF</b> (<code>0</code>), <b>FF</b> (<code>1</code>), <b>CF</b> (<code>2</code>), <b>FC</b> (<code>3</code>).</li>
+<li>Le <b>Flow Control</b> impose taille de bloc et délai minimal (STmin).</li>
+<li>Adressage <b>physique</b> : un calculateur ; <b>fonctionnel</b> : tous, messages courts seulement.</li>
+<li><b>OBD-II</b> : <code>0x7DF</code>, réponses de <code>0x7E8</code> à <code>0x7EF</code>, modes et PID normalisés.</li>
+</ul>
+<p class="muted">Prochain module : l’architecture logicielle AUTOSAR.</p>
+</section>
+
+</main>
+<div class="prog"><i id="p"></i></div>
+<div class="bar">
+<button id="prev" aria-label="Diapositive précédente">← Précédent</button>
+<span id="c" aria-live="polite">1 / 10</span>
+<span><button id="fs">Plein écran</button> <button id="next" aria-label="Diapositive suivante">Suivant →</button></span>
+</div>
+<script>
+const d=document.getElementById('deck'),n=d.children.length,c=document.getElementById('c'),p=document.getElementById('p');
+const cur=()=>Math.round(d.scrollLeft/d.clientWidth);
+const go=i=>d.scrollTo({left:Math.max(0,Math.min(n-1,i))*d.clientWidth});
+d.addEventListener('scroll',()=>{const i=cur();c.textContent=(i+1)+' / '+n;p.style.width=((i+1)/n*100)+'%'});
+document.getElementById('prev').onclick=()=>go(cur()-1);
+document.getElementById('next').onclick=()=>go(cur()+1);
+document.getElementById('fs').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}};
+document.addEventListener('keydown',e=>{
+const k=e.key;
+if(k==='ArrowRight'||k==='PageDown'||k===' '){e.preventDefault();go(cur()+1)}
+else if(k==='ArrowLeft'||k==='PageUp'){e.preventDefault();go(cur()-1)}
+else if(k==='Home'){go(0)}else if(k==='End'){go(n-1)}
+});
+d.focus();
+</script>
+</body>
+</html>
